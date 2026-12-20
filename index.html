@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>CompostIQ – 3D IoT Unit</title>
+<meta name="claude:search" content="Interactive 3D model of the CompostIQ smart composting bin. Drag to rotate, click numbered markers to read what each sensor, relay, motor, pump and node does, with pins and cautions. Includes an exploded view and an x-ray mode. Resembles a 3D product or hardware teardown viewer."/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f8f5;--card:#fff;--ink:#151f1a;--mut:#5c6b61;--line:#d9e2db;--g:#15803d;--br:#8c6239;--warn:#b45309;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1310;--card:#151f1a;--ink:#ecf2ed;--mut:#93a79a;--line:#26382d;--g:#22c55e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1310;--card:#151f1a;--ink:#ecf2ed;--mut:#93a79a;--line:#26382d;--g:#22c55e;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;margin:0}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line)}
+header h1{font-size:1.4rem;margin-right:auto}header small{color:var(--mut);display:block;font:400 .85rem Inter}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:.4rem .8rem}
+button.on,button:hover{border-color:var(--g)}button.on{background:var(--g);color:#fff}
+:focus-visible{outline:3px solid var(--br);outline-offset:2px}
+.layout{display:grid;grid-template-columns:1fr 340px;gap:16px;padding:16px 20px;max-width:1400px;margin:auto}
+.stage{position:relative;border:1px solid var(--line);border-radius:18px;background:radial-gradient(circle at 50% 30%,var(--card),var(--bg));height:min(70vh,640px);min-height:380px;overflow:hidden;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+.mk{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;padding:0;background:var(--g);color:#fff;font-weight:700;font-size:.8rem;border:2px solid #fff;box-shadow:0 2px 8px #0005;transition:transform .2s}
+.mk.sel{transform:translate(-50%,-50%) scale(1.35);background:var(--br)}
+.tools{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:color-mix(in srgb,var(--card) 88%,transparent);padding:8px;border-radius:12px}
+.tools label{font-size:.85rem;color:var(--mut)}
+.hint{position:absolute;right:12px;top:10px;color:var(--mut);font-size:.8rem}
+.side{display:flex;flex-direction:column;gap:12px}
+.info{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:16px}
+.info h2{font-size:1.25rem;margin-bottom:6px}.info dt{color:var(--mut);font-size:.8rem;margin-top:10px}.info dd{margin:0}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:99px;margin-bottom:6px}
+.tag.fw{background:#22c55e22;color:var(--g)}.tag.pr{background:#d9770622;color:var(--warn)}
+.care{border-left:3px solid var(--warn);padding-left:10px;margin-top:10px;color:var(--ink)}
+ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ol button{width:100%;text-align:left;font-size:.85rem;padding:.35rem .5rem}
+.legend{font-size:.82rem;color:var(--mut);padding:0 20px 20px;max-width:1400px;margin:auto}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><h1>CompostIQ smart unit<small>Interactive 3D design. Drag to rotate, scroll to zoom, tap a number.</small></h1><button id="th">Theme</button></header>
+<div class="layout"><div class="stage" id="stage"><canvas id="cv"></canvas><span class="hint">Design model, not to scale</span>
+<div class="tools"><button id="auto" class="on">Auto-rotate</button><button id="xr" class="on">X-ray walls</button><label>Explode <input id="ex" type="range" min="0" max="100" value="0"></label><button id="rs">Reset view</button></div></div>
+<div class="side"><div class="info" id="info"></div><ol id="list"></ol></div></div>
+<p class="legend">Green tag: pin and relay already in the ESP32 firmware you shared. Amber tag: proposed in this design, not yet in firmware. Specs are typical values; check your exact parts’ datasheets.</p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const D=[
+[1,"ESP32 DevKit (the node)","fw","The brain. Reads the three sensors and the lid switch, switches the motor and pump relays, and sends timestamped readings to the server over Wi-Fi using HTTP.","3.3 V logic. GPIO4, GPIO34, GPIO16, GPIO17, GPIO18, GPIO25, GPIO26 as listed in the sketch.","Dual-core, built-in Wi-Fi.","Give it a stable 5 V supply. Keep Wi-Fi retries and a local safe state: if the server is lost, motor and pump stay off."],
+[2,"DS18B20 waterproof probe","fw","Measures compost temperature, which shows whether the heap is active, too hot or cooling and curing.","One-wire data on GPIO4 with a 4.7 kΩ pull-up to 3.3 V.","−55 to +125 °C, about ±0.5 °C between −10 and +85 °C.","Insert it about mid-depth, away from the walls. Seal the cable entry against moisture."],
+[3,"Capacitive moisture sensor","fw","Shows if the compost is too dry or too wet, so the system can recommend a spray or dry material.","Analog output on GPIO34 (ADC1, safe with Wi-Fi).","Reads relative values only, not true percent.","Calibrate dry and wet readings for your own compost. Keep the electronics above the compost line."],
+[4,"Load cell + HX711 amplifier","fw","Weighs each deposit by the change in weight and later weighs the finished compost, tied to a household and batch.","HX711 DT on GPIO16, SCK on GPIO17. Load cell sits between the base and the chamber frame.","24-bit ADC for the bridge signal.","Choose a rating well above the full chamber weight. Tare on empty and calibrate with a known weight. Wait for the reading to settle after the lid closes."],
+[5,"Stirring motor, shaft and paddles","fw","Turns the compost on a schedule so air reaches every layer and it breaks down evenly.","Motor power through a relay on GPIO25. Suggested: 12 V geared DC motor.","Low speed, high torque.","Allow only when the lid is closed and the emergency stop is off. Add a run-time limit and watch for a stalled motor."],
+[6,"Water tank, pump and spray bar","fw","Adds a small, measured amount of water when the compost is too dry. Moisture is rechecked afterwards.","Pump power through a relay on GPIO26.","Spray time limited per run and per day.","Estimate the water volume from run time and a measured flow rate. A tank level sensor is a good addition."],
+[7,"Lid switch","fw","Tells the system the lid is closed. Motor and pump are blocked while it is open, and a deposit weight is taken only when it closes.","Switch to ground on GPIO18, INPUT_PULLUP, LOW means closed.","Magnetic reed or limit switch.","Test that opening the lid mid-run really stops the motor."],
+[8,"2-channel relay module","fw","Lets the 3.3 V ESP32 switch the motor and pump power safely.","IN1 on GPIO25 (motor), IN2 on GPIO26 (pump).","Opto-isolated module.","Many modules are active-low, so check which level turns them on. Add a flyback diode across the motor."],
+[9,"Emergency stop button","pr","Hardware cut-off: pressing it removes power from the motor and pump even if the software fails.","Wired in series with the motor and pump supply.","Latching mushroom button.","Not in the firmware today. Also read it on a spare GPIO so the dashboard shows the stop."],
+[10,"QR or RFID reader","pr","Identifies the resident at the lid so each deposit is recorded to a household.","Reader to the ESP32 (UART or SPI), or a phone scans a code on the lid.","Short-range reader.","Not in the firmware yet. Store only a pseudonymous household ID."],
+[11,"Wet-waste intake hopper","pr","Where residents put fruit and vegetable peels and tea leaves.","Mechanical, above the chamber with the lid.","Food-grade plastic.","Add a sign: no plastic, glass or metal."],
+[12,"Dry-waste compartment","pr","Separate bin for dry waste, kept out of the composting process.","Mechanical, no sensors.","Separate lid.","Empty it on a schedule and route it to a confirmed recycler."],
+[13,"Composting chamber","pr","Holds the compost. Insulated, ventilated and drained so heat builds up and odour stays down.","Mechanical, with the temperature and moisture probes inside.","Walls shown clear in x-ray mode.","Add a drain or leachate tray and air vents. Keep the shaft sealed."],
+[14,"Removable collection tray","pr","Slide-out drawer to take finished compost after curing and operator approval.","Mechanical, at the front base.","Front-sliding drawer.","Weigh the finished compost before packing so it matches the batch record."],
+[15,"Power supply and control box","pr","Converts mains to 12 V for the motor and pump, and 5 V for the ESP32 and relays.","12 V supply plus a buck converter.","Enclosure with cable glands.","Use a fuse, correct wire gauge and a sealed enclosure rated for moisture."]];
+const parts={};D.forEach(d=>parts[d[0]]={m:[],a:null,ex:[0,0,0]});
+const cv=document.getElementById("cv"),st=document.getElementById("stage");
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,100),G=new THREE.Group();sc.add(G);
+sc.add(new THREE.HemisphereLight(0xffffff,0x445544,1.1));const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(4,8,6);sc.add(dl);
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6,metalness:.1},o));
+function put(id,m,x,y,z){m.position.set(x,y,z);m.userData.b=[x,y,z];G.add(m);parts[id].m.push(m);return m}
+const B=(id,w,h,d,c,x,y,z,o)=>put(id,new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,o)),x,y,z);
+function C(id,rt,rb,h,c,x,y,z,o,rz){const m=put(id,new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),M(c,o)),x,y,z);if(rz)m.rotation.z=Math.PI/2;return m}
+const A=(id,x,y,z,ex)=>{parts[id].a=new THREE.Vector3(x,y,z);parts[id].ex=ex||[0,0,0]};
+const W=[];function wire(id,c,pts){const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),24,.02,6),M(c));m.userData.b=[0,0,0];G.add(m);W.push(m)}
+// frame + load cell
+B(4,3.6,.12,2.0,0x3a3f3c,0,.06,0);B(4,1.1,.14,.3,0xb8bfc4,0,.2,0,{metalness:.7});B(4,.16,.2,.2,0x1d4ed8,.9,.2,.2);A(4,.9,.2,.3,[0,-.8,0]);
+// chamber (clear walls) + compost
+const wall=B(13,3,1.7,1.6,0x9fd3b0,0,1.3,0,{transparent:true,opacity:.18,roughness:.2});wall.userData.xr=1;
+B(13,3.04,.06,1.64,0x5b6b61,0,.46,0);A(13,1.5,1.9,.8,[0,.5,0]);
+B(13,2.9,.95,1.5,0x4a2f1c,0,.98,0,{roughness:1});
+// stirring shaft + paddles + motor
+C(5,.05,.05,3.1,0xc0c6cb,0,1.05,0,{metalness:.8},true);for(let i=0;i<5;i++)B(5,.14,.5,.06,0xc0c6cb,-1.2+i*.6,1.05,0,{metalness:.8}).rotation.x=i%2?.8:-.8;
+B(5,.55,.4,.4,0x2f3a44,1.85,1.05,0);A(5,1.85,1.05,.3,[.9,0,0]);
+// tray
+B(14,2.6,.3,.55,0x8c6239,0,.62,1.05);B(14,.5,.1,.08,0x222,0,.62,1.35);A(14,0,.62,1.35,[0,0,.9]);
+// lid + hopper + lid switch + QR
+B(11,1.5,.08,1.1,0x6b7a70,-.7,2.17,0);const h=C(11,.6,.3,.5,0x15803d,-.7,2.5,0,{transparent:true,opacity:.85});A(11,-.7,2.8,0,[0,.9,0]);
+B(7,.18,.12,.12,0xdc2626,-1.45,2.12,.4);A(7,-1.45,2.2,.5,[-.4,.5,.4]);
+B(10,.55,.4,.06,0x111,-1.55,1.8,1.0);B(10,.04,.4,.04,0x888,-1.55,1.5,1.0);A(10,-1.55,1.85,1.05,[-.4,0,.9]);
+// dry bin
+B(12,1.0,1.5,1.5,0x1d4ed8,-2.5,.8,0);B(12,1.04,.08,1.54,0x1e3a8a,-2.5,1.58,0);A(12,-2.5,1.8,0,[-.9,0,0]);
+// control box and boards
+B(15,1.1,1.0,.6,0xd7dcd8,2.55,1.7,-.5,{transparent:true,opacity:.35});A(15,2.55,2.3,-.5,[.9,.5,0]);
+B(1,.55,.04,.3,0x0b6e4f,2.55,1.85,-.2);B(1,.2,.05,.18,0xb8bfc4,2.45,1.9,-.18,{metalness:.8});A(1,2.55,1.95,-.15,[1.1,.7,.5]);
+B(8,.5,.04,.25,0x1d4ed8,2.55,1.5,-.2);A(8,2.55,1.45,-.15,[1.1,-.2,.5]);
+B(4,.25,.04,.2,0x7c3aed,2.9,1.65,-.2);
+B(15,.3,.12,.3,0x2f3a44,2.2,1.3,-.5);
+C(9,.13,.13,.1,0xdc2626,2.55,2.25,-.2);A(9,2.55,2.4,-.2,[0,1,.6]);
+// water tank, pump, spray bar
+B(6,.7,.7,.7,0x38bdf8,1.2,2.6,-.5,{transparent:true,opacity:.6});C(6,.12,.12,.3,0x0ea5e9,.6,2.2,-.5,{},true);C(6,.03,.03,2.6,0x0ea5e9,0,2.0,.1,{},true);A(6,1.2,3.1,-.5,[0,.9,0]);
+// probes
+C(2,.025,.025,1.4,0xc0c6cb,.7,1.45,.3,{metalness:.9});A(2,.7,2.2,.3,[.4,.8,.5]);
+B(3,.12,1.1,.03,0x15803d,.1,1.5,.3);A(3,.1,2.15,.3,[-.2,.8,.6]);
+// wires
+wire(2,0xfacc15,[[.7,2.15,.3],[1.5,2.4,.3],[2.3,2.0,-.2]]);wire(3,0x22c55e,[[.1,2.05,.3],[1.2,2.3,.4],[2.3,1.9,-.2]]);
+wire(4,0x3b82f6,[[.9,.2,.3],[1.8,.1,.8],[2.6,1.0,.1],[2.7,1.6,-.2]]);wire(7,0xdc2626,[[-1.45,2.12,.4],[0,2.9,.6],[2.3,2.2,-.2]]);
+wire(5,0xf97316,[[1.85,1.05,.25],[2.2,1.2,.4],[2.4,1.5,-.2]]);wire(6,0x0ea5e9,[[.6,2.2,-.5],[1.5,2.0,-.8],[2.4,1.55,-.2]]);
+// cloud + wifi
+const cl=new THREE.Group();[[0,0,0,.45],[.5,-.1,0,.35],[-.5,-.1,0,.35]].forEach(p=>{const s=new THREE.Mesh(new THREE.SphereGeometry(p[3],16,12),M(0xe5e7eb));s.position.set(p[0],p[1],p[2]);cl.add(s)});cl.position.set(2.8,4,-.5);G.add(cl);
+for(let i=1;i<4;i++){const t=new THREE.Mesh(new THREE.TorusGeometry(.25*i,.015,6,24,Math.PI/2),M(0x22c55e));t.position.set(2.6,2.7,-.5);t.rotation.z=Math.PI/4;G.add(t)}
+// markers + list
+const mkw=document.createElement("div");st.appendChild(mkw);const MK={};
+const info=document.getElementById("info"),list=document.getElementById("list");let sel=1;
+D.forEach(d=>{const b=document.createElement("button");b.className="mk";b.textContent=d[0];b.setAttribute("aria-label",d[1]);b.onclick=()=>pick(d[0]);mkw.appendChild(b);MK[d[0]]=b;
+const l=document.createElement("li"),lb=document.createElement("button");lb.textContent=d[0]+". "+d[1].split(" (")[0].split(" +")[0];lb.onclick=()=>pick(d[0]);l.appendChild(lb);list.appendChild(l)});
+function pick(i){sel=i;const d=D.find(x=>x[0]==i);
+info.innerHTML=`<span class="tag ${d[2]}">${d[2]=="fw"?"In firmware":"Proposed"}</span><h2>${i}. ${d[1]}</h2><p>${d[3]}</p><dl><dt>Connection</dt><dd>${d[4]}</dd><dt>Typical spec</dt><dd>${d[5]}</dd></dl><div class="care"><b>Watch out:</b> ${d[6]}</div>`;
+Object.keys(parts).forEach(k=>{parts[k].m.forEach(m=>{if(m.material.emissive)m.material.emissive.setHex(k==i?0x16a34a:0)});MK[k].classList.toggle("sel",k==i)})}
+pick(1);
+// camera control (drag, wheel, pinch)
+let th=.7,ph=1.15,rd=11,auto=true,ex=0,drag=null;const T=new THREE.Vector3(0,1.5,0),ptr={};
+const rs=()=>{th=.7;ph=1.15;rd=11};
+st.addEventListener("pointerdown",e=>{if(e.target.closest("button,input"))return;st.setPointerCapture(e.pointerId);ptr[e.pointerId]=[e.clientX,e.clientY];auto=false;document.getElementById("auto").classList.remove("on")});
+st.addEventListener("pointermove",e=>{const p=ptr[e.pointerId];if(!p)return;const ids=Object.keys(ptr);if(ids.length==1){th-= (e.clientX-p[0])*.008;ph=Math.max(.2,Math.min(1.5,ph-(e.clientY-p[1])*.008))}else{const o=ptr[ids.find(k=>k!=e.pointerId)],a=Math.hypot(p[0]-o[0],p[1]-o[1]),b=Math.hypot(e.clientX-o[0],e.clientY-o[1]);rd=Math.max(5,Math.min(18,rd*a/b))}ptr[e.pointerId]=[e.clientX,e.clientY]});
+["pointerup","pointercancel"].forEach(n=>st.addEventListener(n,e=>delete ptr[e.pointerId]));
+st.addEventListener("wheel",e=>{e.preventDefault();rd=Math.max(5,Math.min(18,rd+e.deltaY*.01))},{passive:false});
+document.getElementById("auto").onclick=e=>{auto=!auto;e.target.classList.toggle("on",auto)};
+const xr=document.getElementById("xr");xr.onclick=()=>xr.classList.toggle("on");
+document.getElementById("ex").oninput=e=>ex=e.target.value/100;document.getElementById("rs").onclick=rs;
+document.getElementById("th").onclick=()=>{const r=document.documentElement,d=r.dataset.theme?r.dataset.theme=="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=d?"light":"dark"};
+const v=new THREE.Vector3();
+function loop(){const w=st.clientWidth,h=st.clientHeight;if(loop.w!=w||loop.h!=h){loop.w=w;loop.h=h;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+if(auto)th+=.004;cam.position.set(T.x+rd*Math.sin(ph)*Math.sin(th),T.y+rd*Math.cos(ph),T.z+rd*Math.sin(ph)*Math.cos(th));cam.lookAt(T);
+const o=xr.classList.contains("on");Object.keys(parts).forEach(k=>parts[k].m.forEach(m=>{const b=m.userData.b,e=parts[k].ex;m.position.set(b[0]+e[0]*ex*1.6,b[1]+e[1]*ex*1.6,b[2]+e[2]*ex*1.6);if(m.userData.xr){m.material.opacity=o?.16:.7}}));
+W.forEach(m=>m.visible=ex<.05);
+Object.keys(parts).forEach(k=>{const p=parts[k];if(!p.a)return;const e=p.ex;v.set(p.a.x+e[0]*ex*1.6,p.a.y+e[1]*ex*1.6,p.a.z+e[2]*ex*1.6).project(cam);MK[k].style.left=(v.x*.5+.5)*w+"px";MK[k].style.top=(-v.y*.5+.5)*h+"px";MK[k].style.display=v.z<1?"":"none"});
+R.render(sc,cam);requestAnimationFrame(loop)}
+loop();
+</script></body></html>
